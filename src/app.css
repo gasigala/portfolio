@@ -1,28 +1,30 @@
-/* Palette and type follow the reference: black ground, one warm accent,
-   hairline rules, monospace at small sizes. Nothing rounded, nothing glowing. */
+/* Palette and type: black ground, neon purple accent, hairline rules,
+   monospace at small sizes. Floating squares over a receding 2D floor. */
 :root {
   --bg: #000;
-  --ink: #d9d5cc;
-  --muted: rgba(217, 213, 204, 0.42);
-  --faint: rgba(217, 213, 204, 0.16);
-  --line: rgba(217, 213, 204, 0.26);
-  --grid: rgba(217, 213, 204, 0.15);
-  --accent: #ff4a17;
+  --ink: #efe6f7;
+  --muted: rgba(235, 220, 250, 0.58);
+  --faint: rgba(235, 220, 250, 0.26);
+  --line: rgba(192, 38, 255, 0.42);
+  --grid: rgba(192, 38, 255, 0.26);
+  --accent: #c026ff;
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --dur: 560ms;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, "Roboto Mono", monospace;
 
-  --cell-w: 300px;
-  --cell-h: 276px;
-  --pitch-x: 340px;
-  --pitch-y: 316px;
+  --cell-w: 200px;
+  --cell-h: 176px;
+  --pitch-x: 284px;
+  --pitch-y: 420px;
+  --step-y: 87px;
+  --step-z: 411px;
+  --float-h: 36px;
 
-  /* The world is a floor you stand on: the plane tips away from the camera,
-     and every plaque is counter-rotated to stand upright on it. */
-  --tilt: 78deg;
-  --persp: 85vh;
-  --horizon: 43%;
-  --sky: 25%;
+  /* 2D floor tilted away so its top edge lands at --horizon (50%) on every screen size,
+     leaving the entire top half of the viewport pure black sky. */
+  --floor-tilt: 78deg;
+  --persp: 110vh;
+  --horizon: 50%;
 }
 
 * { box-sizing: border-box; }
@@ -66,19 +68,67 @@ a { color: inherit; }
 .skip:focus-visible { transform: translate(-50%, 0); }
 
 /* ---------- world ---------- */
-.floor {
+.ground-stage {
   position: fixed;
-  left: -62%;
-  bottom: 0;
-  width: 224%;
-  height: 235.7vh;
-  display: block;
-  opacity: 0.68;
+  inset: 0;
+  overflow: hidden;
   pointer-events: none;
+  background: var(--bg);
+  perspective: var(--persp);
+  perspective-origin: 50% var(--horizon);
+}
+
+/* crisp neon horizon beam right at 50%; top half (0%..50%) remains pure black */
+.ground-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(192, 38, 255, 0.32) 18%,
+      rgba(192, 38, 255, 0.95) 50%,
+      rgba(192, 38, 255, 0.32) 82%,
+      transparent 100%
+    ) 0 var(--horizon) / 100% 1px no-repeat,
+    radial-gradient(
+      65% 9% at 50% calc(var(--horizon) + 2%),
+      rgba(192, 38, 255, 0.3),
+      rgba(192, 38, 255, 0.08) 52%,
+      transparent 100%
+    );
+}
+
+.floor {
+  position: absolute;
+  left: -28%;
+  bottom: 0;
+  width: 156%;
+  height: calc(50vh / cos(48deg));
+  display: block;
+  opacity: 0.78;
   transform-origin: 50% 100%;
-  transform: perspective(136.4vh) rotateX(45deg);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 14%, #000 36%);
-  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 14%, #000 36%);
+  transform: rotateX(48deg);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.6) 10%, #000 28%);
+  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.6) 10%, #000 28%);
+}
+
+.lattice {
+  position: absolute;
+  left: -115%;
+  bottom: 0;
+  width: 330%;
+  height: calc(50vh / cos(var(--floor-tilt)));
+  transform-origin: 50% 100%;
+  transform: rotateX(var(--floor-tilt));
+  background-image:
+    linear-gradient(to right, var(--grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+  background-size: var(--pitch-x) var(--pitch-y);
+  transition: background-position var(--dur) var(--ease);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.55) 7%, #000 22%);
+  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.55) 7%, #000 22%);
 }
 
 #viewport {
@@ -90,88 +140,70 @@ a { color: inherit; }
   perspective-origin: 50% var(--horizon);
 }
 
-/* warm horizon line & glow behind the plaques where the floor meets the dark sky */
-#viewport::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(
-      90deg,
-      transparent 2%,
-      rgba(217, 213, 204, 0.18) 22%,
-      rgba(255, 74, 23, 0.65) 50%,
-      rgba(217, 213, 204, 0.18) 78%,
-      transparent 98%
-    ) 0 var(--sky) / 100% 1px no-repeat,
-    radial-gradient(70% 16% at 50% var(--sky), rgba(255, 74, 23, 0.3), rgba(255, 74, 23, 0.08) 48%, transparent 82%);
-}
-
 /* near plaques pass under the bottom HUD instead of cutting it off */
 #viewport::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(to top, var(--bg) 0%, rgba(0, 0, 0, 0.5) 3%, transparent 9%);
+  background: linear-gradient(to top, var(--bg) 0%, rgba(0, 0, 0, 0.55) 3%, transparent 9%);
 }
 
-#plane {
+#world {
   position: absolute;
   top: 0; left: 0;
   width: 1px; height: 1px;
-  transform-origin: 0 0;
   transform-style: preserve-3d;
   will-change: transform;
   transition: transform var(--dur) var(--ease);
 }
 
-.lattice {
-  position: absolute;
-  /* Keep the composited layer bounded; oversized lattices make the cards drop out on GPU. */
-  left: calc((var(--cx, 0) - 10) * var(--pitch-x));
-  top: calc((var(--cy, 0) - 17) * var(--pitch-y));
-  width: calc(20 * var(--pitch-x));
-  height: calc(18 * var(--pitch-y));
-  pointer-events: none;
-  backface-visibility: hidden;
-  background-image:
-    linear-gradient(to right, var(--grid) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
-  background-size: var(--pitch-x) var(--pitch-y);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.25) 6%, #000 68%);
-  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.25) 6%, #000 68%);
-}
-
 /* ---------- spaces ---------- */
 .space {
   position: absolute;
-  left: calc(var(--x) * var(--pitch-x) + (var(--pitch-x) - var(--cell-w)) / 2);
-  top: calc(var(--y) * var(--pitch-y) + var(--pitch-y) - var(--cell-h));
+  left: calc(var(--x) * var(--pitch-x) - var(--cell-w) / 2);
+  top: calc(var(--y) * var(--step-y) - var(--cell-h));
   width: var(--cell-w);
   height: var(--cell-h);
   display: grid;
   grid-template-rows: auto 1fr auto;
-  gap: 0.5rem;
-  padding: 0.85rem 0.95rem 0.9rem;
-  background: var(--bg);
+  gap: 0.45rem;
+  padding: 0.75rem 0.85rem 0.8rem;
+  background: #050208;
   border: 1px solid var(--line);
+  box-shadow: 0 16px 26px -10px rgba(0, 0, 0, 0.92);
   color: var(--ink);
   text-decoration: none;
   opacity: 0;
   pointer-events: none;
-  backface-visibility: hidden;
-  contain: layout style;
-  transform-origin: 50% 100%;
-  transform: rotateX(calc(-1 * var(--tilt)));
-  transition: opacity 280ms var(--ease), border-color 160ms var(--ease);
+  transform: translateZ(calc(var(--y) * var(--step-z)));
+  transition: opacity 220ms var(--ease), border-color 160ms var(--ease), box-shadow 220ms var(--ease);
 }
+
+/* glowing shadow cast onto the 2D floor directly beneath each floating square */
+.space::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: calc(-1 * var(--float-h) - 5px);
+  height: 10px;
+  pointer-events: none;
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgba(192, 38, 255, 0.32),
+    rgba(0, 0, 0, 0.75) 65%,
+    transparent 100%
+  );
+  transition: opacity 220ms var(--ease);
+  opacity: 0.75;
+}
+
 .space.is-visible {
   opacity: 1;
   pointer-events: auto;
 }
-.space:hover { border-color: rgba(217, 213, 204, 0.3); }
+.space:hover { border-color: rgba(192, 38, 255, 0.72); }
 
 .space:focus-visible {
   outline: 1px solid var(--accent);
@@ -180,38 +212,51 @@ a { color: inherit; }
 
 .space.is-focused {
   border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px rgba(192, 38, 255, 0.36),
+    0 18px 32px -8px rgba(0, 0, 0, 0.95),
+    0 0 24px rgba(192, 38, 255, 0.28);
   cursor: pointer;
 }
+.space.is-focused::after {
+  opacity: 1;
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgba(192, 38, 255, 0.65),
+    rgba(192, 38, 255, 0.18) 58%,
+    transparent 100%
+  );
+}
 
-/* the sleeve: dimmed until you are standing on it, like the reference */
 .space__cover {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.8;
-  transition: opacity 220ms var(--ease);
+  pointer-events: none;
 }
-.space:hover .space__cover { opacity: 0.95; }
-.space.is-focused .space__cover { opacity: 1; }
 
 .space__scrim {
   position: absolute;
   inset: 0;
+  pointer-events: none;
   background: linear-gradient(
     to top,
-    rgba(0, 0, 0, 0.88) 0%,
-    rgba(0, 0, 0, 0.22) 55%,
-    rgba(0, 0, 0, 0.5) 100%
+    rgba(0, 0, 0, 0.9) 0%,
+    rgba(0, 0, 0, 0.62) 52%,
+    rgba(0, 0, 0, 0.72) 100%
   );
+  transition: opacity 200ms var(--ease);
 }
+.space:hover .space__scrim { opacity: 0.85; }
+.space.is-focused .space__scrim { opacity: 0.72; }
 
 .space__index,
 .space__title,
 .space__meta {
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 
 .space__index {
@@ -220,19 +265,20 @@ a { color: inherit; }
   letter-spacing: 0.16em;
   color: var(--muted);
   text-transform: uppercase;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.95);
+  text-shadow: 0 1px 8px #000;
 }
 .space.is-focused .space__index { color: var(--accent); }
 
 .space__title {
   margin: 0;
   align-self: center;
-  font-size: 13px;
-  line-height: 1.45;
-  font-weight: 400;
-  letter-spacing: 0.09em;
+  font-size: 14px;
+  line-height: 1.38;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #f8f2ff;
   text-transform: uppercase;
-  text-shadow: 0 1px 16px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 1px 10px #000, 0 0 4px #000;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;

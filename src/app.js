@@ -1,8 +1,9 @@
-// Grid engine: a camera over a sparse 2D world of project spaces.
+// Grid engine: floating project squares over a receding 2D neon floor.
 
 const viewport = document.getElementById('viewport');
-const plane = document.getElementById('plane');
+const world = document.getElementById('world');
 const floorCanvas = document.getElementById('floor');
+const lattice = document.getElementById('lattice');
 const live = document.getElementById('live');
 const readout = document.getElementById('readout');
 const counter = document.getElementById('counter');
@@ -10,9 +11,13 @@ const clock = document.getElementById('clock');
 const index = document.getElementById('index');
 const indexToggle = document.getElementById('index-toggle');
 
+const FLOOR_TILT = (78 * Math.PI) / 180;
+const COS_TILT = Math.cos(FLOOR_TILT);
+const SIN_TILT = Math.sin(FLOOR_TILT);
+
 const pad = (value) => String(value).padStart(2, '0');
 
-const spaces = Array.from(plane.querySelectorAll('.space'), (el, i) => ({
+const spaces = Array.from(world.querySelectorAll('.space'), (el, i) => ({
   el,
   id: el.dataset.id,
   x: Number(el.dataset.x),
@@ -23,25 +28,19 @@ const spaces = Array.from(plane.querySelectorAll('.space'), (el, i) => ({
 const byId = new Map(spaces.map((s) => [s.id, s]));
 const total = pad(spaces.length);
 let current = null;
-let pitchX = 340;
-let pitchY = 316;
+let pitchX = 284;
+let pitchY = 420;
+let stepY = pitchY * COS_TILT;
+let stepZ = pitchY * SIN_TILT;
+let floatH = 36;
 let synth = null;
 
 /* ---------------- floor scenes ---------------- */
 
 const FLOOR_SCENES = [
   {
-    name: 'lattice',
-    build(field) {
-      field.osc(7, 0.04, 1.1)
-        .kaleid(6)
-        .rotate(0.12, 0.008)
-        .color(1, 0.4, 0.12)
-        .out(field.o0);
-    },
-  },
-  {
     name: 'interference',
+    tint: [0.68, 0.14, 0.96],
     build(field) {
       field.osc(100, -0.0018, 0.17)
         .diff(field.osc(20, 0.00008).rotate(Math.PI / 0.00003))
@@ -113,6 +112,7 @@ const FLOOR_SCENES = [
   },
   {
     name: 'feedback',
+    output: 'o2',
     build(field) {
       const fft = () => {
         const t = field.time;
@@ -151,8 +151,6 @@ const FLOOR_SCENES = [
         .modulateRotate(field.o1)
         .rotate(() => (field.time % 360) * 0.05)
         .out(field.o2);
-
-      field.render(field.o2);
     },
   },
   {
@@ -190,13 +188,22 @@ const FLOOR_SCENES = [
   },
 ];
 
+function syncFloorResolution() {
+  if (!synth) return;
+  const w = Math.min(1280, Math.max(320, viewport.clientWidth));
+  const h = Math.min(720, Math.max(240, Math.round(viewport.clientHeight * 0.6)));
+  synth.setResolution(w, h);
+}
+
 function initFloor() {
   if (!floorCanvas || typeof window.Hydra !== 'function') return;
   try {
+    const w = Math.min(1280, Math.max(320, viewport.clientWidth));
+    const h = Math.min(720, Math.max(240, Math.round(viewport.clientHeight * 0.6)));
     synth = new window.Hydra({
       canvas: floorCanvas,
-      width: viewport.clientWidth,
-      height: viewport.clientHeight,
+      width: w,
+      height: h,
       detectAudio: false,
       enableStreamCapture: false,
       makeGlobal: false,
@@ -204,13 +211,22 @@ function initFloor() {
       numSources: 0,
       numOutputs: 4,
     });
-    synth.setResolution(viewport.clientWidth, viewport.clientHeight);
+    synth.setResolution(w, h);
     const wanted = new URLSearchParams(location.search).get('scene');
     const scene =
       FLOOR_SCENES.find((s) => s.name === wanted) ??
       FLOOR_SCENES[Math.floor(Math.random() * FLOOR_SCENES.length)];
 
-    scene.build(synth.synth);
+    const s = synth.synth;
+    scene.build(s);
+    const target = s[scene.output ?? 'o0'];
+    if (scene.tint) {
+      s.src(target).saturate(0).contrast(1.25).color(...scene.tint).out(s.o3);
+      s.render(s.o3);
+    } else {
+      s.render(target);
+    }
+    for (let i = 0; i < 24; i += 1) synth.tick(33);
     document.documentElement.dataset.floor = scene.name;
   } catch (error) {
     console.warn('floor synth unavailable:', error);
@@ -221,35 +237,56 @@ function initFloor() {
 
 function applyCamera(animate) {
   if (!current) return;
-  const px = (current.x + 0.5) * pitchX;
-  const py = (current.y + 1) * pitchY;
-  plane.style.setProperty('--cx', current.x);
-  plane.style.setProperty('--cy', current.y);
-  if (!animate) plane.style.transition = 'none';
-  plane.style.transform =
-    `translate3d(${Math.round(viewport.clientWidth / 2)}px, ${Math.round(viewport.clientHeight * 0.86)}px, 0) ` +
-    `rotateX(var(--tilt)) translate3d(${-px}px, ${-py}px, 0)`;
+  const W = viewport.clientWidth;
+  const H = viewport.clientHeight;
+  const s0 = H * 0.26;
+  const cardBaseY = H - s0 * COS_TILT - floatH;
+  const cardBaseZ = -s0 * SIN_TILT;
+
   if (!animate) {
-    plane.getBoundingClientRect();
-    plane.style.transition = '';
+    world.style.transition = 'none';
+    lattice.style.transition = 'none';
+  }
+
+  world.style.transform =
+    `translate3d(${Math.round(W / 2 - current.x * pitchX)}px, ` +
+    `${Math.round(cardBaseY - current.y * stepY)}px, ` +
+    `${Math.round(cardBaseZ - current.y * stepZ)}px)`;
+
+  const gx = Math.round(lattice.clientWidth / 2 - (current.x + 0.5) * pitchX);
+  const gy = Math.round(lattice.clientHeight - s0 - (current.y + 0.5) * pitchY);
+  lattice.style.backgroundPosition = `${gx}px ${gy}px`;
+
+  if (!animate) {
+    world.getBoundingClientRect();
+    world.style.transition = '';
+    lattice.style.transition = '';
   }
 }
 
 function layout() {
-  const base = Math.min(viewport.clientWidth / 4.6, viewport.clientHeight / 3.4);
-  const w = Math.round(Math.min(Math.max(base, 190), 330));
-  const h = Math.round(w * 0.9);
-  pitchX = Math.round(w * 1.35);
-  pitchY = Math.round(h * 1.95);
+  const W = viewport.clientWidth;
+  const H = viewport.clientHeight;
+  const base = Math.min(W / 4.8, H / 4.3);
+  const w = Math.round(Math.min(Math.max(base, 144), 232));
+  const h = Math.round(w * 0.88);
+  pitchX = Math.round(w * 1.42);
+  pitchY = Math.round(Math.max(h * 2.35, H * 0.44));
+  stepY = pitchY * COS_TILT;
+  stepZ = pitchY * SIN_TILT;
+  floatH = Math.round(Math.max(22, H * 0.042));
 
   const style = document.documentElement.style;
   style.setProperty('--cell-w', `${w}px`);
   style.setProperty('--cell-h', `${h}px`);
   style.setProperty('--pitch-x', `${pitchX}px`);
   style.setProperty('--pitch-y', `${pitchY}px`);
+  style.setProperty('--step-y', `${stepY.toFixed(2)}px`);
+  style.setProperty('--step-z', `${stepZ.toFixed(2)}px`);
+  style.setProperty('--float-h', `${floatH}px`);
 
   applyCamera(false);
-  synth?.setResolution(viewport.clientWidth, viewport.clientHeight);
+  syncFloorResolution();
 }
 
 function focusSpace(id, { animate = true, focusDom = false } = {}) {
@@ -260,7 +297,7 @@ function focusSpace(id, { animate = true, focusDom = false } = {}) {
 
   for (const s of spaces) {
     const on = s === space;
-    const near = Math.abs(s.x - space.x) <= 4 && s.y - space.y <= 1 && space.y - s.y <= 5;
+    const near = s.y - space.y <= 2;
     s.el.classList.toggle('is-focused', on);
     s.el.classList.toggle('is-visible', near);
     s.el.tabIndex = on ? 0 : -1;
@@ -269,7 +306,7 @@ function focusSpace(id, { animate = true, focusDom = false } = {}) {
   readout.textContent = `space ${space.x},${space.y} — ${space.title}`;
   counter.textContent = `${space.n}/${total}`;
   live.textContent = `${space.title}. Space ${space.x}, ${space.y}.`;
-  history.replaceState(null, '', `#/${id}`);
+  history.replaceState(null, '', `${location.search}#/${id}`);
   if (focusDom) space.el.focus({ preventScroll: true });
 }
 
@@ -344,7 +381,7 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-plane.addEventListener('click', (event) => {
+world.addEventListener('click', (event) => {
   const el = event.target.closest('.space');
   if (el && el.dataset.id !== current?.id) {
     event.preventDefault();

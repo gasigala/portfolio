@@ -99,29 +99,29 @@ function placeholderCover(space) {
   const parts = [];
   if (kind === 'hatch') {
     for (let i = -1200; i < 1200; i += 176) {
-      parts.push(`<line x1="${i}" y1="1200" x2="${i + 1200}" y2="0" stroke="rgba(255,74,23,0.28)" stroke-width="16"/>`);
+      parts.push(`<line x1="${i}" y1="1200" x2="${i + 1200}" y2="0" stroke="rgba(192,38,255,0.34)" stroke-width="16"/>`);
     }
   } else if (kind === 'arcs') {
     for (let r = 160; r <= 640; r += 120) {
-      parts.push(`<circle cx="600" cy="600" r="${r}" fill="none" stroke="rgba(255,74,23,${r > 460 ? 0.16 : 0.3})" stroke-width="16"/>`);
+      parts.push(`<circle cx="600" cy="600" r="${r}" fill="none" stroke="rgba(192,38,255,${r > 460 ? 0.18 : 0.36})" stroke-width="16"/>`);
     }
   } else if (kind === 'dots') {
     for (let y = 130; y < 1200; y += 190) {
       for (let x = 130; x < 1200; x += 190) {
-        parts.push(`<circle cx="${x}" cy="${y}" r="28" fill="rgba(255,74,23,0.26)"/>`);
+        parts.push(`<circle cx="${x}" cy="${y}" r="28" fill="rgba(192,38,255,0.32)"/>`);
       }
     }
   } else {
     for (let i = 0; i < 9; i += 1) {
       const h = 120 + ((seed >> (i % 16)) % 6) * 110;
-      parts.push(`<rect x="${72 + i * 120}" y="${1140 - h}" width="56" height="${h}" fill="rgba(255,74,23,0.28)"/>`);
+      parts.push(`<rect x="${72 + i * 120}" y="${1140 - h}" width="56" height="${h}" fill="rgba(192,38,255,0.34)"/>`);
     }
   }
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
 <rect width="1200" height="1200" fill="#000"/>
 <g>${parts.join('')}</g>
-<text x="72" y="1128" font-family="${MONO}" font-size="24" letter-spacing="7" fill="rgba(217,213,204,0.24)">placeholder</text>
+<text x="72" y="1128" font-family="${MONO}" font-size="24" letter-spacing="7" fill="rgba(192,38,255,0.36)">placeholder</text>
 </svg>
 `;
 }
@@ -155,7 +155,7 @@ function indexMarkdown() {
 /* ------------------------------ html ------------------------------ */
 
 const pageStyles = `
-:root{--bg:#000;--ink:#d9d5cc;--muted:rgba(217,213,204,.42);--faint:rgba(217,213,204,.16);--line:rgba(217,213,204,.14);--accent:#ff4a17;--mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,monospace}
+:root{--bg:#000;--ink:#efe6f7;--muted:rgba(235,220,250,.5);--faint:rgba(235,220,250,.22);--line:rgba(192,38,255,.26);--accent:#c026ff;--mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,monospace}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 13px/1.85 var(--mono);-webkit-font-smoothing:antialiased}
 main{max-width:40rem;margin:0 auto;padding:3.2rem 1.2rem 6rem}
@@ -281,12 +281,12 @@ const spaceCards = ordered
   .map((space, i) => {
     const label = `${space.title}. Space ${space.x}, ${space.y}. ${space.summary}`;
     return `    <a class="space" href="/p/${space.id}/" data-id="${space.id}" data-x="${space.x}" data-y="${space.y}" style="--x:${space.x};--y:${space.y}" aria-label="${escapeHtml(label)}">
+      <img class="space__cover" src="${escapeHtml(coverOf(space).src)}" alt="" decoding="async" draggable="false">
+      <span class="space__scrim" aria-hidden="true"></span>
       <span class="space__index">${pad2(i + 1)}</span>
       <h2 class="space__title">${escapeHtml(space.title)}</h2>
       <span class="space__meta">${escapeHtml((space.tags ?? []).join(' · '))}</span>
       <span class="space__marker" aria-hidden="true"></span>
-      <img class="space__cover" src="${escapeHtml(coverOf(space).src)}" alt="" loading="lazy" decoding="async" draggable="false">
-      <span class="space__scrim" aria-hidden="true"></span>
     </a>`;
   })
   .join('\n');

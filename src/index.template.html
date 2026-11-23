@@ -12,7 +12,7 @@
 <meta property="og:description" content="{{DESCRIPTION}}">
 <meta property="og:url" content="{{URL}}/">
 <meta name="twitter:card" content="summary">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Crect x='6' y='6' width='4' height='4' fill='%23ff4a17'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Crect x='6' y='6' width='4' height='4' fill='%23c026ff'/%3E%3C/svg%3E">
 <script>document.documentElement.classList.add('js')</script>
 <script type="application/ld+json">{{JSONLD}}</script>
 <link rel="stylesheet" href="/app.css">
@@ -22,11 +22,13 @@
 <body>
 <a class="skip" href="#index">skip to index</a>
 
-<canvas id="floor" class="floor" aria-hidden="true"></canvas>
+<div class="ground-stage" aria-hidden="true">
+  <canvas id="floor" class="floor"></canvas>
+  <div id="lattice" class="lattice"></div>
+</div>
 
 <main id="viewport" aria-label="Project grid">
-  <div id="plane">
-    <div class="lattice" aria-hidden="true"></div>
+  <div id="world">
 {{SPACES}}
   </div>
 </main>

@@ -164,21 +164,19 @@ camera follows hash changes, so the browser's back button works.
 ## Design
 
 The visual language is borrowed from [jai-paul.com](https://jai-paul.com/): pure
-black ground, a single warm accent (`#ff4a17`), hairline rules, and 10px
+black ground, a single neon-purple accent (`#c026ff`), hairline rules, and 10px
 uppercase monospace pinned to the corners as a HUD — name top-left, clock
 top-centre, `INDEX nn/tt` top-right, position and controls along the bottom.
 
-The grid itself is drawn as graph paper laid flat and receding to a vanishing
-point, with each plaque standing on the front edge of its square. The camera keeps the space you are
-standing on at the bottom of the screen, so you walk into the grid rather than
-across it. Nothing is rounded, nothing glows, and there are no card shadows: the
-focused space is marked only by the accent border and a small diamond, the way
-the reference marks where you are standing.
+The grid itself is drawn as graph paper laid flat on a 2D floor receding to a
+midpoint horizon (`50%`), leaving the top half of the screen pure black while
+each square floats upright above its cell. The camera keeps the space you are
+standing on near the bottom of the screen, so you walk into the grid rather than
+across it.
 
-The floor is three CSS variables in [src/app.css](src/app.css): `--tilt` (how
-far the plane tips away), `--persp` (the camera distance) and `--horizon` (where
-the floor converges). Turn `--tilt` up for a more dramatic room, down for a
-flatter sheet.
+The floor is three CSS variables in [src/app.css](src/app.css): `--floor-tilt`
+(how far the floor plane tips away), `--persp` (the camera distance) and
+`--horizon` (where the floor converges).
 
 ## Deploy
 
