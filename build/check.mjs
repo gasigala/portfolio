@@ -43,6 +43,16 @@ for (const space of data.spaces) {
   assert(html.includes('<title>'), `${space.id}: missing title`);
 
   assert(!html.includes('<figure class="cover">'), `${space.id}: page should not render a cover`);
+
+  const embedCount = (space.embeds ?? []).length;
+  const iframes = (html.match(/<iframe src="https:\/\/w\.soundcloud\.com\/player\//g) ?? []).length;
+  assert(iframes === embedCount, `${space.id}: expected ${embedCount} SoundCloud players, found ${iframes}`);
+  for (const embed of space.embeds ?? []) {
+    assert(
+      html.includes(encodeURIComponent(embed.url)),
+      `${space.id}: embed for ${embed.url} is missing from the page`,
+    );
+  }
   if (!space.hideCover) {
     const cover = space.cover ?? `/img/${space.id}.svg`;
     assert(

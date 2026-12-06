@@ -129,19 +129,20 @@
       "download": { "label": "Download resume (PDF)", "href": "/resume.pdf" }
     },
     {
-      "id": "sps-team-17",
+      "id": "listening",
       "x": 0,
       "y": 2,
-      "kind": "project",
-      "title": "SPS Team 17",
-      "summary": "A web app coded in Flutter, built with a team.",
-      "tags": ["Dart", "Flutter", "team"],
-      "links": [
-        { "label": "Repository", "href": "https://github.com/gasigala/SPS-Team-17" }
+      "kind": "page",
+      "title": "Listening",
+      "summary": "Three tracks I keep coming back to.",
+      "tags": ["soundcloud", "music"],
+      "embeds": [
+        { "title": "Beat546", "artist": "salinas", "url": "https://soundcloud.com/salinasss/beat546" },
+        { "title": "Beat611", "artist": "salinas", "url": "https://soundcloud.com/salinasss/beat611" },
+        { "title": "M21", "artist": "salinas", "url": "https://soundcloud.com/salinasss/m21" }
       ],
-      "body": [
-        "A team web application built in Flutter for a software project course.",
-        "Coordinating a shared codebase is most of the work; the code is the easy part."
+      "links": [
+        { "label": "SoundCloud", "href": "https://soundcloud.com/salinasss" }
       ]
     },
     {

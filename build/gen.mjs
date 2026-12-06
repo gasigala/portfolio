@@ -3,7 +3,7 @@
 // a machine-readable index, llms.txt, sitemap, robots and a 404 page.
 // No dependencies.
 
-import { readFile, writeFile, mkdir, copyFile, cp, access } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, copyFile, cp, access, readdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -53,6 +53,26 @@ spaces.forEach((space, index) => {
     if (!space.download.label) errors.push(`${where}.download.label is required`);
     if (!/^\/[^/]/.test(space.download.href ?? '')) {
       errors.push(`${where}.download.href must be a site-relative path, got ${JSON.stringify(space.download.href)}`);
+    }
+  }
+  for (const embed of space.embeds ?? []) {
+    if (!embed.title || !embed.artist) errors.push(`${where} embeds need a title and artist`);
+    let host = '';
+    let path = '';
+    try {
+      const parsed = new URL(embed.url ?? '');
+      host = parsed.hostname;
+      path = parsed.pathname;
+    } catch {
+      errors.push(`${where} has an invalid embed url: ${JSON.stringify(embed.url)}`);
+    }
+    if (host && !/^(www\.|m\.)?soundcloud\.com$/.test(host)) {
+      errors.push(`${where} embed url must be on soundcloud.com, got ${host}`);
+    }
+    if (embed.private && path && !/\/s-[A-Za-z0-9]+$/.test(path)) {
+      errors.push(
+        `${where} embed "${embed.url}" is marked private but has no /s-<token> share link`,
+      );
     }
   }
 });
@@ -144,6 +164,11 @@ function markdownFor(space) {
   const lines = [`# ${space.title}`, '', space.summary, ''];
   if (cover.raster) lines.push(`![${cover.alt}](${siteUrl}${cover.src})`, '');
   if (space.download) lines.push(`[${space.download.label}](${siteUrl}${space.download.href})`, '');
+  if (space.embeds?.length) {
+    lines.push('## Listening', '');
+    for (const embed of space.embeds) lines.push(`- [${embed.title} — ${embed.artist}](${embed.url})`);
+    lines.push('');
+  }
   for (const paragraph of space.body ?? []) lines.push(paragraph, '');
   if (space.tags?.length) lines.push(`Tags: ${space.tags.join(', ')}`, '');
   if (space.links?.length) {
@@ -183,6 +208,9 @@ p{margin:0 0 1.1rem;color:#a9a59c}
 .download a:hover{background:var(--accent);color:var(--bg)}
 h2{margin:2.8rem 0 .7rem;font-size:10px;font-weight:400;letter-spacing:.2em;text-transform:uppercase;color:var(--faint)}
 .meta{margin:1.5rem 0 0;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.embed{margin:0 0 1.4rem}
+.embed figcaption{margin:0 0 .5rem;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.embed iframe{display:block;width:100%;border:1px solid var(--line)}
 .links{list-style:none;margin:0;padding:0}
 .links li{border-top:1px solid var(--line);padding:.62rem 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
 .links li:last-child{border-bottom:1px solid var(--line)}
@@ -221,6 +249,20 @@ function renderSpacePage(space, index) {
   const download = space.download
     ? `    <p class="download"><a href="${escapeHtml(space.download.href)}" download>${escapeHtml(space.download.label)}</a></p>\n`
     : '';
+  const embeds = (space.embeds ?? [])
+    .map((embed) => {
+      const src =
+        'https://w.soundcloud.com/player/?url=' +
+        encodeURIComponent(embed.url) +
+        '&color=%23c026ff&auto_play=false&hide_related=true&show_comments=false' +
+        '&show_user=true&show_reposts=false&show_teaser=false&visual=false';
+      return `    <figure class="embed">
+      <figcaption>${escapeHtml(embed.title)} — ${escapeHtml(embed.artist)}</figcaption>
+      <iframe src="${escapeHtml(src)}" title="${escapeHtml(`${embed.title} by ${embed.artist} on SoundCloud`)}" width="100%" height="166" scrolling="no" frameborder="no" loading="lazy" allow="encrypted-media"></iframe>
+    </figure>
+`;
+    })
+    .join('');
   const pager = [
     previous
       ? `<a rel="prev" href="/p/${previous.id}/">← ${escapeHtml(previous.title)}</a>`
@@ -255,7 +297,7 @@ ${cover.raster ? `<meta property="og:image" content="${siteUrl}${cover.src}">` :
     </div>
     <h1>${escapeHtml(space.title)}</h1>
     <p class="lede">${escapeHtml(space.summary)}</p>
-${download}
+${download}${embeds}
 ${body}
 ${tags}${links}
     <nav class="pager">
@@ -367,6 +409,36 @@ for (const [index, space] of ordered.entries()) {
       );
     }
   }
+}
+
+// Drop pages for spaces that no longer exist, so removed entries don't keep serving.
+try {
+  const removed = [];
+  for (const entry of await readdir(join(DIST, 'p'), { withFileTypes: true })) {
+    if (entry.isDirectory() && !seenIds.has(entry.name)) {
+      await rm(join(DIST, 'p', entry.name), { recursive: true, force: true });
+      removed.push(entry.name);
+    }
+  }
+  for (const id of removed) {
+    await rm(join(DIST, 'img', `${id}.svg`), { force: true });
+  }
+
+  // Generated placeholder art is always <id>.svg; drop any left behind by a deleted space.
+  const declared = new Set(spaces.filter((s) => s.cover).map((s) => s.cover));
+  for (const entry of await readdir(join(DIST, 'img'), { withFileTypes: true })) {
+    const id = entry.name.replace(/\.svg$/, '');
+    if (
+      entry.isFile() &&
+      entry.name.endsWith('.svg') &&
+      !seenIds.has(id) &&
+      !declared.has(`/img/${entry.name}`)
+    ) {
+      await rm(join(DIST, 'img', entry.name), { force: true });
+    }
+  }
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
 }
 
 if (errors.length) {
