@@ -284,6 +284,7 @@ function layout() {
   style.setProperty('--step-y', `${stepY.toFixed(2)}px`);
   style.setProperty('--step-z', `${stepZ.toFixed(2)}px`);
   style.setProperty('--float-h', `${floatH}px`);
+  style.setProperty('--persp', `${Math.round(H * 1.1)}px`);
 
   applyCamera(false);
   syncFloorResolution();

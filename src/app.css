@@ -23,7 +23,7 @@
   /* 2D floor tilted away so its top edge lands at --horizon (50%) on every screen size,
      leaving the entire top half of the viewport pure black sky. */
   --floor-tilt: 78deg;
-  --persp: 110vh;
+  --persp: 110dvh;
   --horizon: 50%;
 }
 
@@ -97,7 +97,8 @@ a { color: inherit; }
       rgba(192, 38, 255, 0.3),
       rgba(192, 38, 255, 0.08) 52%,
       transparent 100%
-    );
+    ),
+    linear-gradient(to bottom, var(--bg) 0 var(--horizon), transparent var(--horizon));
 }
 
 .floor {
@@ -105,7 +106,7 @@ a { color: inherit; }
   left: -28%;
   bottom: 0;
   width: 156%;
-  height: calc(50vh / cos(48deg));
+  height: calc((100% - var(--horizon)) / cos(48deg));
   display: block;
   opacity: 0.78;
   transform-origin: 50% 100%;
@@ -119,7 +120,7 @@ a { color: inherit; }
   left: -115%;
   bottom: 0;
   width: 330%;
-  height: calc(50vh / cos(var(--floor-tilt)));
+  height: calc((100% - var(--horizon)) / cos(var(--floor-tilt)));
   transform-origin: 50% 100%;
   transform: rotateX(var(--floor-tilt));
   background-image:
