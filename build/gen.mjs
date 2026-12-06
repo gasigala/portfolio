@@ -49,6 +49,12 @@ spaces.forEach((space, index) => {
       errors.push(`${where} has a non-absolute link: ${JSON.stringify(link.href)}`);
     }
   }
+  if (space.download) {
+    if (!space.download.label) errors.push(`${where}.download.label is required`);
+    if (!/^\/[^/]/.test(space.download.href ?? '')) {
+      errors.push(`${where}.download.href must be a site-relative path, got ${JSON.stringify(space.download.href)}`);
+    }
+  }
 });
 
 if (errors.length) {
@@ -67,6 +73,11 @@ const escapeHtml = (value = '') =>
     .replaceAll("'", '&#39;');
 
 const scriptJson = (value) => JSON.stringify(value).replaceAll('<', '\\u003c');
+const inline = (value = '') =>
+  escapeHtml(value).replace(
+    /\[([^\]]+)\]\((mailto:[^)\s]+|https?:\/\/[^)\s]+)\)/g,
+    (_, label, href) => `<a href="${href}"${href.startsWith('mailto:') ? '' : ' rel="noopener"'}>${label}</a>`,
+  );
 const pageUrl = (space) => `${siteUrl}/p/${space.id}/`;
 const pad2 = (value) => String(value).padStart(2, '0');
 const ordered = [...spaces].sort((a, b) => a.y - b.y || a.x - b.x);
@@ -132,6 +143,7 @@ function markdownFor(space) {
   const cover = coverOf(space);
   const lines = [`# ${space.title}`, '', space.summary, ''];
   if (cover.raster) lines.push(`![${cover.alt}](${siteUrl}${cover.src})`, '');
+  if (space.download) lines.push(`[${space.download.label}](${siteUrl}${space.download.href})`, '');
   for (const paragraph of space.body ?? []) lines.push(paragraph, '');
   if (space.tags?.length) lines.push(`Tags: ${space.tags.join(', ')}`, '');
   if (space.links?.length) {
@@ -166,10 +178,11 @@ a:hover{color:var(--accent)}
 h1{margin:2.2rem 0 .9rem;font-size:21px;line-height:1.4;font-weight:400;letter-spacing:.09em;text-transform:uppercase}
 p{margin:0 0 1.1rem;color:#a9a59c}
 .lede{color:var(--ink)}
+.download{margin:1.4rem 0 2.2rem}
+.download a{display:inline-block;border:1px solid var(--accent);padding:.62rem .95rem;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.download a:hover{background:var(--accent);color:var(--bg)}
 h2{margin:2.8rem 0 .7rem;font-size:10px;font-weight:400;letter-spacing:.2em;text-transform:uppercase;color:var(--faint)}
 .meta{margin:1.5rem 0 0;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
-.cover{margin:0 0 2.4rem}
-.cover img{display:block;width:100%;height:auto;border:1px solid var(--line)}
 .links{list-style:none;margin:0;padding:0}
 .links li{border-top:1px solid var(--line);padding:.62rem 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
 .links li:last-child{border-bottom:1px solid var(--line)}
@@ -196,7 +209,7 @@ function renderSpacePage(space, index) {
   const next = ordered[index + 1];
   const number = index + 1;
   const cover = coverOf(space);
-  const body = (space.body ?? []).map((paragraph) => `      <p>${escapeHtml(paragraph)}</p>`).join('\n');
+  const body = (space.body ?? []).map((paragraph) => `      <p>${inline(paragraph)}</p>`).join('\n');
   const tags = space.tags?.length
     ? `      <p class="meta">${escapeHtml(space.tags.join(' · '))}</p>\n`
     : '';
@@ -204,6 +217,9 @@ function renderSpacePage(space, index) {
     ? `      <h2>Links</h2>\n      <ul class="links">\n${space.links
         .map((link) => `        <li><a href="${escapeHtml(link.href)}" rel="noopener">${escapeHtml(link.label)}</a></li>`)
         .join('\n')}\n      </ul>\n`
+    : '';
+  const download = space.download
+    ? `    <p class="download"><a href="${escapeHtml(space.download.href)}" download>${escapeHtml(space.download.label)}</a></p>\n`
     : '';
   const pager = [
     previous
@@ -239,9 +255,7 @@ ${cover.raster ? `<meta property="og:image" content="${siteUrl}${cover.src}">` :
     </div>
     <h1>${escapeHtml(space.title)}</h1>
     <p class="lede">${escapeHtml(space.summary)}</p>
-    <figure class="cover">
-      <img src="${cover.src}" alt="${escapeHtml(cover.alt)}" width="1200" height="1200" loading="lazy" decoding="async">
-    </figure>
+${download}
 ${body}
 ${tags}${links}
     <nav class="pager">
@@ -280,9 +294,11 @@ const noscriptItems = ordered
 const spaceCards = ordered
   .map((space, i) => {
     const label = `${space.title}. Space ${space.x}, ${space.y}. ${space.summary}`;
+    const cover = space.hideCover
+      ? ''
+      : `      <img class="space__cover" src="${escapeHtml(coverOf(space).src)}" alt="" decoding="async" draggable="false">\n`;
     return `    <a class="space" href="/p/${space.id}/" data-id="${space.id}" data-x="${space.x}" data-y="${space.y}" style="--x:${space.x};--y:${space.y}" aria-label="${escapeHtml(label)}">
-      <img class="space__cover" src="${escapeHtml(coverOf(space).src)}" alt="" decoding="async" draggable="false">
-      <span class="space__scrim" aria-hidden="true"></span>
+${cover}      <span class="space__scrim" aria-hidden="true"></span>
       <span class="space__index">${pad2(i + 1)}</span>
       <h2 class="space__title">${escapeHtml(space.title)}</h2>
       <span class="space__meta">${escapeHtml((space.tags ?? []).join(' · '))}</span>
@@ -328,7 +344,9 @@ for (const [index, space] of ordered.entries()) {
   await write(`p/${space.id}/index.md`, markdownFor(space));
 
   const cover = coverOf(space);
-  if (cover.placeholder) {
+  if (space.hideCover) {
+    // no cover art is referenced anywhere, so nothing to generate or validate
+  } else if (cover.placeholder) {
     await write(`img/${space.id}.svg`, placeholderCover(space));
   } else {
     try {
@@ -336,6 +354,16 @@ for (const [index, space] of ordered.entries()) {
     } catch {
       errors.push(
         `spaces[${space.id}].cover "${cover.src}" is declared but the file is not in public/`,
+      );
+    }
+  }
+
+  if (space.download) {
+    try {
+      await access(join(DIST, space.download.href));
+    } catch {
+      errors.push(
+        `spaces[${space.id}].download "${space.download.href}" is declared but the file is not in public/`,
       );
     }
   }

@@ -42,17 +42,23 @@ for (const space of data.spaces) {
   assert(html.includes(`<h1>${space.title}</h1>`), `${space.id}: missing h1`);
   assert(html.includes('<title>'), `${space.id}: missing title`);
 
-  const cover = space.cover ?? `/img/${space.id}.svg`;
-  assert(html.includes(`<img src="${cover}"`), `${space.id}: page does not render its cover`);
+  assert(!html.includes('<figure class="cover">'), `${space.id}: page should not render a cover`);
+  if (!space.hideCover) {
+    const cover = space.cover ?? `/img/${space.id}.svg`;
+    assert(
+      home.includes(`<img class="space__cover" src="${cover}"`),
+      `${space.id}: grid card does not render its cover`,
+    );
 
-  let coverBytes = 0;
-  try {
-    const bytes = await readFile(join(DIST, cover), 'utf8');
-    coverBytes = bytes.length;
-  } catch {
-    failures.push(`${space.id}: cover ${cover} is missing from dist/`);
+    let coverBytes = 0;
+    try {
+      const bytes = await readFile(join(DIST, cover), 'utf8');
+      coverBytes = bytes.length;
+    } catch {
+      failures.push(`${space.id}: cover ${cover} is missing from dist/`);
+    }
+    assert(coverBytes > 200, `${space.id}: cover ${cover} is suspiciously empty`);
   }
-  assert(coverBytes > 200, `${space.id}: cover ${cover} is suspiciously empty`);
 
   const ld = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
   assert(Boolean(ld), `${space.id}: missing JSON-LD`);
